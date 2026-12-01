@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Seven Cards (7並べ)</title>
+  <title>7並べ (Seven Cards)</title>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; font-family: "Hiragino Sans", "Meiryo", -apple-system, sans-serif; }
     body {
       margin: 0;
       background: #14532d;
@@ -126,22 +126,22 @@
   </style>
 </head>
 <body>
-  <h1>🃏 Seven Cards (7並べ)</h1>
+  <h1>🃏 7並べ (Seven Cards)</h1>
   <div class="status-bar">
-    <span id="playerCardsCount">Bài của bạn: 0</span>
-    <span id="cpuCardsCount">Bài của CPU: 0</span>
-    <span id="passCount">Lượt Pass còn lại: 3 / 3</span>
+    <span id="playerCardsCount">あなたの手札: 0枚</span>
+    <span id="cpuCardsCount">CPUの手札: 0枚</span>
+    <span id="passCount">残りパス回数: 3 / 3</span>
   </div>
 
   <div class="board" id="board"></div>
-  <div class="log" id="log">Đang chia bài...</div>
+  <div class="log" id="log">カードを配っています...</div>
 
   <div class="hand-area">
-    <div><strong>Bài trên tay bạn (bấm vào lá viền vàng để đánh):</strong></div>
+    <div><strong>あなたの手札（黄色い枠のカードをクリックして出せます）：</strong></div>
     <div class="hand" id="hand"></div>
     <div class="controls">
-      <button class="action-btn" id="passBtn" onclick="playerPass()">Pass (Bỏ lượt)</button>
-      <button class="action-btn" id="resetBtn" onclick="initGame()">Chơi lại ván mới</button>
+      <button class="action-btn" id="passBtn" onclick="playerPass()">パスする</button>
+      <button class="action-btn" id="resetBtn" onclick="initGame()">新しいゲームを始める</button>
     </div>
   </div>
 
@@ -174,7 +174,7 @@
       let deck = [];
       for (let s of SUITS) {
         for (let r of RANKS) {
-          if (r === 7) board[s.key].add(7); // Đặt sẵn 4 lá 7 lên bàn
+          if (r === 7) board[s.key].add(7);
           else deck.push({ suit: s.key, rank: r });
         }
       }
@@ -184,7 +184,7 @@
       sortHand(playerHand);
       sortHand(cpuHand);
 
-      setLog("Các lá 7 đã đặt lên bàn. Đến lượt của bạn!");
+      setLog("場に7のカードが配置されました。あなたのターンです！");
       render();
     }
 
@@ -210,11 +210,11 @@
       board[card.suit].add(card.rank);
       playerHand.splice(index, 1);
       const s = suitObj(card.suit);
-      setLog(`Bạn đã đánh ${s.symbol}${formatRank(card.rank)}.`);
+      setLog(`あなたは ${s.symbol}${formatRank(card.rank)} を出しました。`);
       render();
 
       if (playerHand.length === 0) {
-        endGame("🎉 Chúc mừng! Bạn đã đánh hết bài và CHIẾN THẮNG!");
+        endGame("🎉 おめでとうございます！手札をすべて出し切り、あなたの勝利です！");
         return;
       }
       setTimeout(cpuTurn, 650);
@@ -223,11 +223,11 @@
     function playerPass() {
       if (gameOver) return;
       if (playerPasses <= 0) {
-        endGame("💀 Bạn đã hết lượt Pass! Bạn THUA cuộc.");
+        endGame("💀 パス回数の上限を超えました！あなたの負けです。");
         return;
       }
       playerPasses--;
-      setLog(`Bạn chọn Pass! (Còn ${playerPasses} lượt Pass)`);
+      setLog(`あなたはパスしました。（残りパス回数: ${playerPasses}回）`);
       render();
       setTimeout(cpuTurn, 650);
     }
@@ -236,26 +236,25 @@
       if (gameOver) return;
       const playable = cpuHand.filter(canPlay);
       if (playable.length > 0) {
-        // Ưu tiên đánh lá gần 7 nhất (giống logic cải tiến trong Python)
         playable.sort((a, b) => Math.abs(a.rank - 7) - Math.abs(b.rank - 7));
         const chosen = playable[0];
         board[chosen.suit].add(chosen.rank);
         cpuHand = cpuHand.filter(c => !(c.suit === chosen.suit && c.rank === chosen.rank));
         const s = suitObj(chosen.suit);
-        setLog(`CPU đã đánh ${s.symbol}${formatRank(chosen.rank)}. Đến lượt bạn!`);
+        setLog(`CPUは ${s.symbol}${formatRank(chosen.rank)} を出しました。あなたのターンです！`);
         render();
 
         if (cpuHand.length === 0) {
-          endGame("🤖 CPU đã đánh hết bài trước. Bạn THUA rồi!");
+          endGame("🤖 CPUが先に手札を出し切りました。あなたの負けです！");
           return;
         }
       } else {
         if (cpuPasses > 0) {
           cpuPasses--;
-          setLog(`CPU không có bài để đánh nên chọn Pass! (CPU còn ${cpuPasses} Pass). Đến lượt bạn!`);
+          setLog(`CPUは出せるカードがなくパスしました。（CPU残りパス: ${cpuPasses}回）あなたのターンです！`);
           render();
         } else {
-          endGame("🎉 CPU hết bài đánh và hết lượt Pass! Bạn CHIẾN THẮNG!");
+          endGame("🎉 CPUがパス上限を超えました！あなたの勝利です！");
           return;
         }
       }
@@ -268,9 +267,9 @@
     }
 
     function render() {
-      document.getElementById("playerCardsCount").textContent = `Bài của bạn: ${playerHand.length}`;
-      document.getElementById("cpuCardsCount").textContent = `Bài của CPU: ${cpuHand.length}`;
-      document.getElementById("passCount").textContent = `Lượt Pass còn lại: ${playerPasses} / 3`;
+      document.getElementById("playerCardsCount").textContent = `あなたの手札: ${playerHand.length}枚`;
+      document.getElementById("cpuCardsCount").textContent = `CPUの手札: ${cpuHand.length}枚`;
+      document.getElementById("passCount").textContent = `残りパス回数: ${playerPasses} / 3`;
 
       const boardEl = document.getElementById("board");
       boardEl.innerHTML = "";
