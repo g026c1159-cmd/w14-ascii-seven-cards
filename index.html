@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seven Cards (7並べ)</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      background: #14532d;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    .status-bar {
+      display: flex;
+      gap: 20px;
+      background: rgba(0,0,0,0.35);
+      padding: 10px 20px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 15px;
+    }
+    .board {
+      background: rgba(0,0,0,0.25);
+      padding: 16px;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .suit-row {
+      display: grid;
+      grid-template-columns: 40px repeat(13, 1fr);
+      gap: 6px;
+      align-items: center;
+    }
+    .suit-label { font-size: 22px; text-align: center; font-weight: bold; }
+    .slot {
+      height: 58px;
+      border-radius: 6px;
+      border: 1px dashed rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .slot.filled {
+      background: #fff;
+      color: #111;
+      border: 1px solid #ccc;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .red { color: #dc2626 !important; }
+    .log {
+      margin: 14px 0;
+      background: rgba(0,0,0,0.4);
+      padding: 10px 18px;
+      border-radius: 8px;
+      min-height: 42px;
+      width: 100%;
+      max-width: 920px;
+      text-align: center;
+      font-size: 15px;
+    }
+    .hand-area {
+      width: 100%;
+      max-width: 920px;
+      text-align: center;
+    }
+    .hand {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .card-btn {
+      width: 62px;
+      height: 88px;
+      border-radius: 8px;
+      border: 2px solid #999;
+      background: #e5e7eb;
+      color: #6b7280;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: not-allowed;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .card-btn.playable {
+      background: #fff;
+      color: #111;
+      border-color: #facc15;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    }
+    .card-btn.playable:hover {
+      transform: translateY(-6px);
+      background: #fef9c3;
+    }
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+    button.action-btn {
+      padding: 10px 20px;
+      font-size: 15px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #passBtn { background: #f59e0b; color: #111; }
+    #passBtn:disabled { background: #6b7280; color: #ccc; cursor: not-allowed; }
+    #resetBtn { background: #3b82f6; color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>🃏 Seven Cards (7並べ)</h1>
+  <div class="status-bar">
+    <span id="playerCardsCount">Bài của bạn: 0</span>
+    <span id="cpuCardsCount">Bài của CPU: 0</span>
+    <span id="passCount">Lượt Pass còn lại: 3 / 3</span>
+  </div>
+
+  <div class="board" id="board"></div>
+  <div class="log" id="log">Đang chia bài...</div>
+
+  <div class="hand-area">
+    <div><strong>Bài trên tay bạn (bấm vào lá viền vàng để đánh):</strong></div>
+    <div class="hand" id="hand"></div>
+    <div class="controls">
+      <button class="action-btn" id="passBtn" onclick="playerPass()">Pass (Bỏ lượt)</button>
+      <button class="action-btn" id="resetBtn" onclick="initGame()">Chơi lại ván mới</button>
+    </div>
+  </div>
+
+  <script>
+    const SUITS = [
+      { key: "S", symbol: "♠", isRed: false },
+      { key: "H", symbol: "♥", isRed: true },
+      { key: "D", symbol: "♦", isRed: true },
+      { key: "C", symbol: "♣", isRed: false }
+    ];
+    const RANKS = [1,2,3,4,5,6,7,8,9,10,11,12,13];
+    const RANK_LABEL = { 1:"A", 11:"J", 12:"Q", 13:"K" };
+
+    let board = {};
+    let playerHand = [];
+    let cpuHand = [];
+    let playerPasses = 3;
+    let cpuPasses = 3;
+    let gameOver = false;
+
+    function formatRank(r) { return RANK_LABEL[r] || r; }
+    function suitObj(sKey) { return SUITS.find(s => s.key === sKey); }
+
+    function initGame() {
+      board = { S: new Set(), H: new Set(), D: new Set(), C: new Set() };
+      playerPasses = 3;
+      cpuPasses = 3;
+      gameOver = false;
+
+      let deck = [];
+      for (let s of SUITS) {
+        for (let r of RANKS) {
+          if (r === 7) board[s.key].add(7); // Đặt sẵn 4 lá 7 lên bàn
+          else deck.push({ suit: s.key, rank: r });
+        }
+      }
+      deck.sort(() => Math.random() - 0.5);
+      playerHand = deck.slice(0, 24);
+      cpuHand = deck.slice(24);
+      sortHand(playerHand);
+      sortHand(cpuHand);
+
+      setLog("Các lá 7 đã đặt lên bàn. Đến lượt của bạn!");
+      render();
+    }
+
+    function sortHand(hand) {
+      const order = { S:0, H:1, D:2, C:3 };
+      hand.sort((a, b) => order[a.suit] - order[b.suit] || a.rank - b.rank);
+    }
+
+    function canPlay(card) {
+      const placed = board[card.suit];
+      return placed.has(card.rank - 1) || placed.has(card.rank + 1);
+    }
+
+    function setLog(msg) {
+      document.getElementById("log").textContent = msg;
+    }
+
+    function playCard(index) {
+      if (gameOver) return;
+      const card = playerHand[index];
+      if (!canPlay(card)) return;
+
+      board[card.suit].add(card.rank);
+      playerHand.splice(index, 1);
+      const s = suitObj(card.suit);
+      setLog(`Bạn đã đánh ${s.symbol}${formatRank(card.rank)}.`);
+      render();
+
+      if (playerHand.length === 0) {
+        endGame("🎉 Chúc mừng! Bạn đã đánh hết bài và CHIẾN THẮNG!");
+        return;
+      }
+      setTimeout(cpuTurn, 650);
+    }
+
+    function playerPass() {
+      if (gameOver) return;
+      if (playerPasses <= 0) {
+        endGame("💀 Bạn đã hết lượt Pass! Bạn THUA cuộc.");
+        return;
+      }
+      playerPasses--;
+      setLog(`Bạn chọn Pass! (Còn ${playerPasses} lượt Pass)`);
+      render();
+      setTimeout(cpuTurn, 650);
+    }
+
+    function cpuTurn() {
+      if (gameOver) return;
+      const playable = cpuHand.filter(canPlay);
+      if (playable.length > 0) {
+        // Ưu tiên đánh lá gần 7 nhất (giống logic cải tiến trong Python)
+        playable.sort((a, b) => Math.abs(a.rank - 7) - Math.abs(b.rank - 7));
+        const chosen = playable[0];
+        board[chosen.suit].add(chosen.rank);
+        cpuHand = cpuHand.filter(c => !(c.suit === chosen.suit && c.rank === chosen.rank));
+        const s = suitObj(chosen.suit);
+        setLog(`CPU đã đánh ${s.symbol}${formatRank(chosen.rank)}. Đến lượt bạn!`);
+        render();
+
+        if (cpuHand.length === 0) {
+          endGame("🤖 CPU đã đánh hết bài trước. Bạn THUA rồi!");
+          return;
+        }
+      } else {
+        if (cpuPasses > 0) {
+          cpuPasses--;
+          setLog(`CPU không có bài để đánh nên chọn Pass! (CPU còn ${cpuPasses} Pass). Đến lượt bạn!`);
+          render();
+        } else {
+          endGame("🎉 CPU hết bài đánh và hết lượt Pass! Bạn CHIẾN THẮNG!");
+          return;
+        }
+      }
+    }
+
+    function endGame(message) {
+      gameOver = true;
+      setLog(message);
+      render();
+    }
+
+    function render() {
+      document.getElementById("playerCardsCount").textContent = `Bài của bạn: ${playerHand.length}`;
+      document.getElementById("cpuCardsCount").textContent = `Bài của CPU: ${cpuHand.length}`;
+      document.getElementById("passCount").textContent = `Lượt Pass còn lại: ${playerPasses} / 3`;
+
+      const boardEl = document.getElementById("board");
+      boardEl.innerHTML = "";
+      for (let s of SUITS) {
+        const row = document.createElement("div");
+        row.className = "suit-row";
+        const label = document.createElement("div");
+        label.className = "suit-label" + (s.isRed ? " red" : "");
+        label.textContent = s.symbol;
+        row.appendChild(label);
+
+        for (let r of RANKS) {
+          const slot = document.createElement("div");
+          const filled = board[s.key].has(r);
+          slot.className = "slot" + (filled ? " filled" : "") + (filled && s.isRed ? " red" : "");
+          slot.textContent = filled ? formatRank(r) : "";
+          row.appendChild(slot);
+        }
+        boardEl.appendChild(row);
+      }
+
+      const handEl = document.getElementById("hand");
+      handEl.innerHTML = "";
+      playerHand.forEach((card, idx) => {
+        const s = suitObj(card.suit);
+        const playable = !gameOver && canPlay(card);
+        const btn = document.createElement("button");
+        btn.className = "card-btn" + (playable ? " playable" : "") + (s.isRed ? " red" : "");
+        btn.textContent = `${s.symbol}${formatRank(card.rank)}`;
+        btn.disabled = !playable;
+        btn.onclick = () => playCard(idx);
+        handEl.appendChild(btn);
+      });
+
+      document.getElementById("passBtn").disabled = gameOver;
+    }
+
+    initGame();
+  </script>
+</body>
+</html>
